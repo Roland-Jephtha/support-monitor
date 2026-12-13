@@ -120,6 +120,14 @@ class Context:
         # client restarts/rotations so accepted-while-offline outgoing requests
         # are detected on the NEXT connect, not lost when the client is recreated.
         self.known_friends = {}
+        # account_id -> True once this process has seeded that account's DM
+        # baseline. On the FIRST connect of an account that has no last_seen we
+        # record the current DM heads and send nothing, so historical/already-read
+        # DMs are never dumped; only genuinely new DMs are forwarded afterwards.
+        self.dm_seeded = {}
+        # (account_id, friend_user_id) -> datetime of last "friend online" alert,
+        # for the presence throttle (survives client restarts across rotations).
+        self.presence_last = {}
         self.status_note = "starting"
 
         # Rotation / telemetry state
@@ -409,6 +417,22 @@ def card_friend_accepted(my_display, my_user, cf, profile="", worker_group=WORKE
     )
 
 
+def card_friend_online(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP):
+    return (
+        f"\U0001F7E2 <b>FRIEND CAME ONLINE</b>\n"
+        f"{DIVIDER}\n"
+        f"<b>Profile:</b> {html.escape(str(profile))}\n"
+        f"<b>Account:</b> {html.escape(my_display)} "
+        f"(<code>@{html.escape(my_user)}</code>)\n"
+        f"<b>Worker Group:</b> Group {html.escape(str(worker_group))}\n\n"
+        f"<b>Friend Name:</b> {html.escape(cf['display_name'])}\n"
+        f"<b>Friend Username:</b> <code>@{html.escape(cf['username'])}</code>\n"
+        f"<b>Friend User ID:</b> <code>{html.escape(cf['user_id'])}</code>\n"
+        f"<b>Joined Discord:</b> {html.escape(cf['created_date'])}\n\n"
+        f"\U0001F552 <i>{html.escape(_now_wat_str())}</i>"
+    )
+
+
 def card_token_expired(account_label, worker_group=WORKER_GROUP):
     django_link = f"{DJANGO_BASE_URL}/notifier/discordaccount/" if DJANGO_BASE_URL else ""
     link_line = (
@@ -582,9 +606,11 @@ class MonitorClient(discord.Client):
         # Store the snapshot back on ctx (seeded=True from now on).
         self.ctx.known_friends[account_id] = (current_friends, True)
 
-        # 2) Unread DMs since last_seen.
+        # 2) New DMs — recover those that arrived while this account was resting,
+        #    WITHOUT dumping old/already-read history.
         if not CATCHUP_DMS:
             return
+
         last_seen = self.account.get("last_seen")
         cutoff = None
         if last_seen:
@@ -593,20 +619,39 @@ class MonitorClient(discord.Client):
             except ValueError:
                 cutoff = None
 
+        # First-ever connect of a never-seen account with no last_seen: SEED only.
+        # Record the DM baseline and send nothing, so months-old already-read
+        # messages are never forwarded. New DMs after this point are caught live
+        # (on_message) or on later connects via the cutoff below.
+        seeding = (cutoff is None) and (not self.ctx.dm_seeded.get(account_id, False))
+
         for channel in list(getattr(self, "private_channels", []) or []):
             if not isinstance(channel, discord.DMChannel):
                 continue
             recipient = getattr(channel, "recipient", None)
             if recipient is None:
                 continue
-            # No channel-level skip: the created_at > cutoff filter and the
-            # per-message id de-dup below already prevent re-sending old DMs,
-            # while still catching NEW DMs from a contact who messaged before.
             try:
                 async for msg in channel.history(limit=5):
                     if msg.author.id == self.user.id:
                         continue
-                    if cutoff and msg.created_at <= cutoff:
+                    if seeding:
+                        # Baseline the de-dup set so these pre-existing messages
+                        # are never emitted (now or on a later reconnect).
+                        self._seen.add(f"DM_RECEIVED:{msg.author.id}:{msg.id}")
+                        continue
+                    # Skip anything Discord marks as already read.
+                    if _dm_is_read(channel, msg):
+                        continue
+                    # Require a POSITIVE "new" signal before forwarding history,
+                    # so we never dump old DMs: either the message is newer than
+                    # the last_seen cutoff, or (no cutoff) Discord's read marker
+                    # actively says it is unread. With neither signal available
+                    # we trust live on_message instead of scanning history.
+                    if cutoff is not None:
+                        if msg.created_at <= cutoff:
+                            continue
+                    elif not _dm_is_unread(channel, msg):
                         continue
                     cf = user_fields(msg.author)
                     body = _build_dm_body(msg)
@@ -623,6 +668,9 @@ class MonitorClient(discord.Client):
                             self.account["label"], exc)
             # Small gentle delay to stay light on the REST API.
             await asyncio.sleep(0.5)
+
+        # Mark seeded so later connects use the cutoff path, not another seed.
+        self.ctx.dm_seeded[account_id] = True
 
     # ----- live events ----------------------------------------------------- #
     async def on_message(self, message):
@@ -695,22 +743,155 @@ class MonitorClient(discord.Client):
             log.warning("[%s] on_relationship_update error: %s",
                         self.account["label"], exc)
 
+    async def on_presence_update(self, before, after):
+        """Alert when a FRIEND comes online (online-only, throttled).
+
+        Only fires on a transition TO online (idle/DND/offline ignored), only for
+        users in this account's friend set, and at most once per friend per
+        account per `presence_throttle_minutes`.
+        """
+        try:
+            settings = self.ctx.settings
+            if not settings.get("presence_alerts_enabled", True):
+                return
+            online = getattr(discord.Status, "online", "online")
+            if getattr(after, "status", None) != online:
+                return
+            if getattr(before, "status", None) == online:
+                return
+            ruser = getattr(after, "user", None) or after
+            uid = str(getattr(ruser, "id", "") or "")
+            if not uid:
+                return
+            # Friends only (snapshot seeded during on_ready catch-up).
+            friends, _seeded = self.ctx.known_friends.get(
+                self.account["id"], (set(), False)
+            )
+            if uid not in friends:
+                return
+            if not self._should_notify():
+                return
+            # Throttle per (account, friend) using the ctx-persisted timestamp.
+            throttle = max(1, int(settings.get("presence_throttle_minutes", 180)))
+            now = datetime.now(timezone.utc)
+            key = (self.account["id"], uid)
+            last = self.ctx.presence_last.get(key)
+            if last is not None and (now - last) < timedelta(minutes=throttle):
+                return
+            self.ctx.presence_last[key] = now
+
+            my_display, my_user = self._me()
+            cf = user_fields(ruser)
+            caption = card_friend_online(
+                my_display, my_user, cf,
+                profile=self._profile(), worker_group=self._group(),
+            )
+            # Dedicated send/log (not _emit: presence repeats on a time throttle,
+            # not the one-shot _seen de-dup used for discrete events).
+            await send_card(caption, photo_url=cf["avatar_url"])
+            await self._log_event("FRIEND_ONLINE", cf, preview="came online")
+        except Exception as exc:  # noqa: BLE001
+            log.warning("[%s] on_presence_update error: %s",
+                        self.account["label"], exc)
+
 
 # Status constant (kept as a module name to avoid importing the Django model).
 DiscordAccount_ONLINE = "ONLINE"
 
 
+def _dm_is_read(channel, message):
+    """Best-effort: True if `message` is already read on Discord.
+
+    discord.py-self exposes read state inconsistently across versions, so every
+    access is guarded. When no read marker is available we return False and let
+    the last_seen cutoff decide, so we never wrongly suppress a real new DM.
+    """
+    try:
+        # Common self-fork shapes: channel.read_state.last_acked_id, or a
+        # channel.is_read()/channel.read helper.
+        rs = getattr(channel, "read_state", None)
+        if rs is not None:
+            acked = getattr(rs, "last_acked_id", None) or getattr(
+                rs, "last_message_id", None
+            )
+            if acked:
+                return int(message.id) <= int(acked)
+        is_read = getattr(channel, "is_read", None)
+        if callable(is_read):
+            # If the channel is fully read, every message in it is read.
+            return bool(is_read())
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
+def _dm_is_unread(channel, message):
+    """Best-effort: True only when Discord POSITIVELY marks `message` unread.
+
+    Returns False when no reliable read marker exists, so a missing signal never
+    causes an old message to be forwarded (the caller treats unknown as "skip").
+    """
+    try:
+        rs = getattr(channel, "read_state", None)
+        if rs is not None:
+            acked = getattr(rs, "last_acked_id", None) or getattr(
+                rs, "last_message_id", None
+            )
+            if acked:
+                return int(message.id) > int(acked)
+        is_read = getattr(channel, "is_read", None)
+        if callable(is_read):
+            return not bool(is_read())
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 def _build_dm_body(message):
-    """Build the DM body text: content plus an attachment count suffix."""
-    content = message.content or ""
-    attachments = getattr(message, "attachments", []) or []
-    n = len(attachments)
-    if n:
-        suffix = f"[+{n} attachment{'s' if n != 1 else ''}]"
-        content = f"{content}\n{suffix}".strip() if content else suffix
-    if not content:
-        content = "(no text content)"
-    return content
+    """Build a human-readable DM body: text plus labels for non-text content
+    (stickers, embeds/GIFs, polls, attachments) so cards never read empty."""
+    parts = []
+    content = (message.content or "").strip()
+    if content:
+        parts.append(content)
+
+    try:
+        stickers = getattr(message, "stickers", None) or []
+        for st in stickers:
+            parts.append(f"[sticker: {getattr(st, 'name', 'sticker')}]")
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        embeds = getattr(message, "embeds", None) or []
+        for emb in embeds:
+            title = getattr(emb, "title", None)
+            url = getattr(emb, "url", None)
+            label = title or url or "embed"
+            parts.append(f"[link/embed: {label}]")
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        poll = getattr(message, "poll", None)
+        if poll is not None:
+            q = getattr(getattr(poll, "question", None), "text", None) or getattr(
+                poll, "question", None
+            )
+            parts.append(f"[poll: {q}]" if q else "[poll]")
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        attachments = getattr(message, "attachments", None) or []
+        n = len(attachments)
+        if n:
+            parts.append(f"[+{n} attachment{'s' if n != 1 else ''}]")
+    except Exception:  # noqa: BLE001
+        pass
+
+    body = "\n".join(p for p in parts if p).strip()
+    return body or "[no text]"
 
 
 # ===========================================================================

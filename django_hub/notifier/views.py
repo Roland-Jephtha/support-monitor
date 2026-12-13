@@ -43,7 +43,12 @@ _VALID_EVENTS = {choice[0] for choice in NotificationLog.EVENT_CHOICES}
 # ---------------------------------------------------------------------------
 def _authorized(request):
     """Return True if the request carries the correct worker secret key."""
-    expected = os.environ.get("WORKER_SECRET_KEY", "")
+    # HARDCODED worker secret (PythonAnywhere deployment). Must match the value
+    # set on Render and in the desktop app's Token Sync. Do NOT push this file
+    # to GitHub with a live secret in it.
+    expected = "pIJy_Rg98nKVthIPQRp8HcZlNmIe6lva53A7-iFqYdp4ofABoVJUQWUZjx3mHptN"
+    # Allow an env var to override the hardcoded value if one is set.
+    expected = os.environ.get("WORKER_SECRET_KEY") or expected
     provided = request.headers.get("X-Worker-Key", "")
     # Reject if the server has no key configured, to avoid an open API.
     if not expected:
@@ -65,6 +70,8 @@ def _settings_payload(settings_obj):
         "rotation_enabled": settings_obj.rotation_enabled,
         "rotation_batch_size": settings_obj.rotation_batch_size,
         "rotation_window_minutes": settings_obj.rotation_window_minutes,
+        "presence_alerts_enabled": settings_obj.presence_alerts_enabled,
+        "presence_throttle_minutes": settings_obj.presence_throttle_minutes,
         "updated_at": settings_obj.updated_at.isoformat()
         if settings_obj.updated_at
         else None,

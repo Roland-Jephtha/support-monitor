@@ -56,10 +56,26 @@ class WorkerSettings(models.Model):
         ),
     )
     rotation_window_minutes = models.PositiveSmallIntegerField(
-        default=20,
+        default=12,
         help_text=(
             "Minutes each batch stays online before rotating to the next. "
-            "Shorter = fresher coverage but more frequent logins on the one IP."
+            "Shorter = fresher coverage but more frequent logins on the one IP. "
+            "~12 balances freshness and ban-risk; raise toward 20 to be gentler."
+        ),
+    )
+
+    presence_alerts_enabled = models.BooleanField(
+        default=True,
+        help_text=(
+            "Notify when a FRIEND comes online (online-only, throttled). "
+            "Only fires while an account is in the live rotation batch."
+        ),
+    )
+    presence_throttle_minutes = models.PositiveSmallIntegerField(
+        default=180,
+        help_text=(
+            "Minimum minutes between 'friend came online' alerts for the same "
+            "friend on the same account, so the group isn't flooded."
         ),
     )
 
@@ -216,12 +232,14 @@ class NotificationLog(models.Model):
     EVENT_DM_RECEIVED = "DM_RECEIVED"
     EVENT_FRIEND_REQUEST_IN = "FRIEND_REQUEST_IN"
     EVENT_FRIEND_REQUEST_ACCEPTED = "FRIEND_REQUEST_ACCEPTED"
+    EVENT_FRIEND_ONLINE = "FRIEND_ONLINE"
     EVENT_TOKEN_EXPIRED = "TOKEN_EXPIRED"
 
     EVENT_CHOICES = [
         (EVENT_DM_RECEIVED, "DM Received"),
         (EVENT_FRIEND_REQUEST_IN, "Incoming Friend Request"),
         (EVENT_FRIEND_REQUEST_ACCEPTED, "Friend Request Accepted"),
+        (EVENT_FRIEND_ONLINE, "Friend Came Online"),
         (EVENT_TOKEN_EXPIRED, "Token Expired"),
     ]
 

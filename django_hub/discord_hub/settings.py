@@ -17,52 +17,39 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# ===========================================================================
+# HARDCODED CONFIG  (PythonAnywhere deployment)
 # ---------------------------------------------------------------------------
-# Load a .env file (optional) so secrets can live in a file you upload instead
-# of being set in the WSGI config. The .env sits next to manage.py
-# (django_hub/.env) and is git-ignored, so it is never committed. If
-# python-dotenv isn't installed or there is no .env, we fall back to the real
-# process environment (e.g. vars set in the PythonAnywhere WSGI file).
-# ---------------------------------------------------------------------------
-try:
-    from dotenv import load_dotenv
+# These values are set directly so the control panel always has them, no env
+# vars or .env required. views.py reads WORKER_SECRET_KEY from os.environ, so
+# we also push it into os.environ below so the whole app agrees.
+#
+# SECURITY: this file now contains live secrets. Do NOT commit/push it to
+# GitHub. If you pull updates on PythonAnywhere, keep this file as-is locally.
+# ===========================================================================
 
-    load_dotenv(BASE_DIR / ".env")
-except Exception:  # noqa: BLE001 - never let env loading crash startup
-    pass
+# Django's signing key (sessions / CSRF).
+SECRET_KEY = "g0nzod4kxeZqVAju2ETwIpE2D0f4DRM5QQBNqYhpAFpPraJnoZsk4h3H1K82ICDicrc"
 
+# Shared secret the Render worker + desktop app must send in X-Worker-Key.
+WORKER_SECRET_KEY = "pIJy_Rg98nKVthIPQRp8HcZlNmIe6lva53A7-iFqYdp4ofABoVJUQWUZjx3mHptN"
+# Make it visible to views.py (which reads os.environ as its source of truth).
+os.environ["WORKER_SECRET_KEY"] = WORKER_SECRET_KEY
 
-# ---------------------------------------------------------------------------
-# Core security settings (read from environment)
-# ---------------------------------------------------------------------------
-# SECRET_KEY: override in production via the SECRET_KEY env var.
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "django-insecure-change-me-in-production-0123456789abcdef0123456789",
-)
+# Keep DEBUG off in production.
+DEBUG = False
 
-# DEBUG defaults to False. Set DJANGO_DEBUG=1 locally to enable.
-DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
+# Hosts allowed to serve this site.
+ALLOWED_HOSTS = [
+    "supportmon.pythonanywhere.com",
+    "localhost",
+    "127.0.0.1",
+]
 
-# WORKER_SECRET_KEY: shared secret the Render workers must send in the
-# "X-Worker-Key" header to use the API. Read here so views.py can import it,
-# but views.py reads os.environ directly as the source of truth.
-WORKER_SECRET_KEY = os.environ.get("WORKER_SECRET_KEY", "")
-
-# ALLOWED_HOSTS: comma-separated list from env. On PythonAnywhere set this to
-# e.g. "yourusername.pythonanywhere.com".
-_allowed = os.environ.get(
-    "DJANGO_ALLOWED_HOSTS",
-    "localhost,127.0.0.1,.pythonanywhere.com",
-)
-ALLOWED_HOSTS = [h.strip() for h in _allowed.split(",") if h.strip()]
-
-# CSRF trusted origins (needed for the admin over HTTPS on PythonAnywhere).
-_csrf = os.environ.get(
-    "DJANGO_CSRF_TRUSTED_ORIGINS",
-    "https://*.pythonanywhere.com",
-)
-CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf.split(",") if o.strip()]
+# Trusted HTTPS origins for the admin/dashboard over HTTPS.
+CSRF_TRUSTED_ORIGINS = [
+    "https://supportmon.pythonanywhere.com",
+]
 
 
 # ---------------------------------------------------------------------------

@@ -68,6 +68,21 @@ class WorkerSettingsAdmin(admin.ModelAdmin):
             },
         ),
         (
+            "Presence",
+            {
+                "fields": (
+                    "presence_alerts_enabled",
+                    "presence_throttle_minutes",
+                ),
+                "description": (
+                    "Alert when a FRIEND comes online (online-only, ignores "
+                    "idle/DND). Throttled per friend per account so the group "
+                    "isn't flooded. Only fires while an account is in the live "
+                    "rotation batch."
+                ),
+            },
+        ),
+        (
             "Global Switches",
             {
                 "fields": ("telegram_notifications_enabled", "updated_at"),
