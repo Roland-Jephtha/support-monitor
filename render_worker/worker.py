@@ -367,7 +367,8 @@ def rel_type_name(relationship):
 # ===========================================================================
 # Telegram card templates (exact layouts)
 # ===========================================================================
-def card_dm(my_display, my_user, cf, body, profile="", worker_group=WORKER_GROUP):
+def card_dm(my_display, my_user, cf, body, profile="", worker_group=WORKER_GROUP,
+            event_dt=None):
     return (
         f"\U0001F4AC <b>NEW MESSAGE RECEIVED</b>\n"
         f"{DIVIDER}\n"
@@ -381,11 +382,12 @@ def card_dm(my_display, my_user, cf, body, profile="", worker_group=WORKER_GROUP
         f"<b>Joined Discord:</b> {html.escape(cf['created_date'])}\n\n"
         f"<b>Message:</b>\n"
         f"<blockquote>{html.escape(body)}</blockquote>\n"
-        f"\U0001F552 <i>{html.escape(_now_wat_str())}</i>"
+        f"\U0001F552 <i>Sent: {html.escape(_fmt_dt_wat(event_dt))}</i>"
     )
 
 
-def card_friend_request_in(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP):
+def card_friend_request_in(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP,
+                           event_dt=None):
     return (
         f"\U0001F4E9 <b>INCOMING FRIEND REQUEST</b>\n"
         f"{DIVIDER}\n"
@@ -397,11 +399,12 @@ def card_friend_request_in(my_display, my_user, cf, profile="", worker_group=WOR
         f"<b>Client Username:</b> <code>@{html.escape(cf['username'])}</code>\n"
         f"<b>Client User ID:</b> <code>{html.escape(cf['user_id'])}</code>\n"
         f"<b>Joined Discord:</b> {html.escape(cf['created_date'])}\n\n"
-        f"\U0001F552 <i>{html.escape(_now_wat_str())}</i>"
+        f"\U0001F552 <i>Received: {html.escape(_fmt_dt_wat(event_dt))}</i>"
     )
 
 
-def card_friend_accepted(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP):
+def card_friend_accepted(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP,
+                         event_dt=None):
     return (
         f"\U0001F91D <b>FRIEND REQUEST ACCEPTED</b>\n"
         f"{DIVIDER}\n"
@@ -413,11 +416,12 @@ def card_friend_accepted(my_display, my_user, cf, profile="", worker_group=WORKE
         f"<b>Client Username:</b> <code>@{html.escape(cf['username'])}</code>\n"
         f"<b>Client User ID:</b> <code>{html.escape(cf['user_id'])}</code>\n"
         f"<b>Joined Discord:</b> {html.escape(cf['created_date'])}\n\n"
-        f"\U0001F552 <i>{html.escape(_now_wat_str())}</i>"
+        f"\U0001F552 <i>Accepted: {html.escape(_fmt_dt_wat(event_dt))}</i>"
     )
 
 
-def card_friend_online(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP):
+def card_friend_online(my_display, my_user, cf, profile="", worker_group=WORKER_GROUP,
+                       event_dt=None):
     return (
         f"\U0001F7E2 <b>FRIEND CAME ONLINE</b>\n"
         f"{DIVIDER}\n"
@@ -429,7 +433,7 @@ def card_friend_online(my_display, my_user, cf, profile="", worker_group=WORKER_
         f"<b>Friend Username:</b> <code>@{html.escape(cf['username'])}</code>\n"
         f"<b>Friend User ID:</b> <code>{html.escape(cf['user_id'])}</code>\n"
         f"<b>Joined Discord:</b> {html.escape(cf['created_date'])}\n\n"
-        f"\U0001F552 <i>{html.escape(_now_wat_str())}</i>"
+        f"\U0001F552 <i>Came online: {html.escape(_fmt_dt_wat(event_dt))}</i>"
     )
 
 
@@ -583,7 +587,9 @@ class MonitorClient(discord.Client):
                     self._seen.add(f"FRIEND_REQUEST_IN:{cf['user_id']}")
                     continue
                 caption = card_friend_request_in(
-                    my_display, my_user, cf, profile=profile, worker_group=group
+                    my_display, my_user, cf, profile=profile, worker_group=group,
+                    event_dt=getattr(rel, "created_at", None)
+                    or datetime.now(timezone.utc),
                 )
                 await self._emit(
                     "FRIEND_REQUEST_IN", caption, cf, photo_url=cf["avatar_url"]
@@ -598,7 +604,8 @@ class MonitorClient(discord.Client):
                     continue
                 cf = user_fields(ruser)
                 caption = card_friend_accepted(
-                    my_display, my_user, cf, profile=profile, worker_group=group
+                    my_display, my_user, cf, profile=profile, worker_group=group,
+                    event_dt=datetime.now(timezone.utc),
                 )
                 await self._emit(
                     "FRIEND_REQUEST_ACCEPTED", caption, cf, photo_url=cf["avatar_url"]
@@ -658,6 +665,7 @@ class MonitorClient(discord.Client):
                     caption = card_dm(
                         my_display, my_user, cf, body,
                         profile=profile, worker_group=group,
+                        event_dt=msg.created_at,
                     )
                     await self._emit(
                         "DM_RECEIVED", caption, cf, preview=body,
@@ -685,6 +693,7 @@ class MonitorClient(discord.Client):
             caption = card_dm(
                 my_display, my_user, cf, body,
                 profile=self._profile(), worker_group=self._group(),
+                event_dt=message.created_at,
             )
             await self._emit(
                 "DM_RECEIVED", caption, cf, preview=body,
@@ -705,6 +714,8 @@ class MonitorClient(discord.Client):
             caption = card_friend_request_in(
                 my_display, my_user, cf,
                 profile=self._profile(), worker_group=self._group(),
+                event_dt=getattr(relationship, "created_at", None)
+                or datetime.now(timezone.utc),
             )
             await self._emit(
                 "FRIEND_REQUEST_IN", caption, cf, photo_url=cf["avatar_url"]
@@ -734,6 +745,7 @@ class MonitorClient(discord.Client):
                 caption = card_friend_accepted(
                     my_display, my_user, cf,
                     profile=self._profile(), worker_group=self._group(),
+                    event_dt=datetime.now(timezone.utc),
                 )
                 await self._emit(
                     "FRIEND_REQUEST_ACCEPTED", caption, cf,
@@ -785,6 +797,7 @@ class MonitorClient(discord.Client):
             caption = card_friend_online(
                 my_display, my_user, cf,
                 profile=self._profile(), worker_group=self._group(),
+                event_dt=now,
             )
             # Dedicated send/log (not _emit: presence repeats on a time throttle,
             # not the one-shot _seen de-dup used for discrete events).
