@@ -43,6 +43,17 @@ import discord
 
 from keep_alive import keep_alive
 
+# Optionally load a .env sitting next to this file, so secrets can live in a
+# file for local runs. On Render you normally set env vars in the dashboard
+# instead; if python-dotenv isn't installed or there's no .env, the real
+# process environment is used unchanged.
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+except Exception:  # noqa: BLE001 - never let env loading crash startup
+    pass
+
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------

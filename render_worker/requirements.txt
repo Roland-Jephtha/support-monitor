@@ -9,3 +9,5 @@
 discord.py-self==2.0.1
 Flask==3.0.3
 requests==2.32.3
+# Loads render_worker/.env (optional) for local runs; Render uses dashboard vars.
+python-dotenv==1.0.1
