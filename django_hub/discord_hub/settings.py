@@ -17,6 +17,20 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# ---------------------------------------------------------------------------
+# Load a .env file (optional) so secrets can live in a file you upload instead
+# of being set in the WSGI config. The .env sits next to manage.py
+# (django_hub/.env) and is git-ignored, so it is never committed. If
+# python-dotenv isn't installed or there is no .env, we fall back to the real
+# process environment (e.g. vars set in the PythonAnywhere WSGI file).
+# ---------------------------------------------------------------------------
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(BASE_DIR / ".env")
+except Exception:  # noqa: BLE001 - never let env loading crash startup
+    pass
+
 
 # ---------------------------------------------------------------------------
 # Core security settings (read from environment)

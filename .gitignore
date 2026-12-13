@@ -9,6 +9,8 @@ db.sqlite3
 .env
 .env.*
 *.env
+# ...but keep the committed template that documents the format.
+!.env.example
 
 # --- Python ---
 __pycache__/
