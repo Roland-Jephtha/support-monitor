@@ -1,0 +1,11 @@
+# Render worker dependencies (512MB free tier, Python 3.11).
+#
+# discord.py-self is a fork of discord.py that can log in with USER tokens and
+# exposes the relationship events (on_relationship_add / on_relationship_update)
+# this worker relies on. It imports as `discord`. (It pulls in aiohttp itself.)
+#
+# Flask powers the lightweight keep-alive server (keep_alive.py) that gives the
+# worker a public URL for UptimeRobot to ping.
+discord.py-self==2.0.1
+Flask==3.0.3
+requests==2.32.3

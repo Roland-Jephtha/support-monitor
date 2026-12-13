@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Outreach Command Center — Live</title>
+<style>
+  :root{
+    --bg:#0b0d12; --bg2:#11141b; --card:#151924; --card2:#1b2130;
+    --line:#242b3a; --txt:#e7ecf5; --muted:#8b95a8; --faint:#5c6577;
+    --green:#22c55e; --greenbg:rgba(34,197,94,.14);
+    --amber:#f59e0b; --amberbg:rgba(245,158,11,.14);
+    --red:#ef4444; --redbg:rgba(239,68,68,.14);
+    --blue:#5b8cff; --bluebg:rgba(91,140,255,.14);
+    --grey:#64748b; --greybg:rgba(100,116,139,.16);
+    --accent:#5b8cff; --accent2:#7c5bff;
+    --radius:16px; --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.35);
+  }
+  @media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important;} }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(124,91,255,.10), transparent 60%),
+    radial-gradient(1000px 500px at -10% 0%, rgba(91,140,255,.10), transparent 55%),
+    var(--bg);
+    color:var(--txt);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  a{color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+        display:grid;place-items:center;font-weight:800;color:#fff;box-shadow:var(--shadow)}
+  .brand h1{font-size:18px;margin:0;letter-spacing:.2px}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+        font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--card)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--grey);box-shadow:0 0 0 0 rgba(0,0,0,0)}
+  .dot.live{background:var(--green);animation:pulse 2s infinite}
+  .dot.stale{background:var(--amber)}
+  .dot.down{background:var(--red)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .kpi{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);
+       border-radius:var(--radius);padding:16px 16px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .kpi .k{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+  .kpi .v{font-size:34px;font-weight:800;margin-top:6px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:12px;color:var(--faint);margin-top:2px}
+  .kpi .bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));opacity:.8}
+  .kpi.green .v{color:var(--green)} .kpi.blue .v{color:var(--blue)}
+  .kpi.amber .v{color:var(--amber)} .kpi.red .v{color:var(--red)}
+
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card h2{font-size:13px;margin:0;padding:15px 17px;border-bottom:1px solid var(--line);
+           color:var(--muted);font-weight:700;letter-spacing:.4px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+
+  .rotwrap{padding:18px 17px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .ring{--p:0;width:132px;height:132px;flex:none;position:relative}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ring .center .t{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  .ring .center .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
+  .rotmeta{flex:1;min-width:180px}
+  .rotmeta .big{font-size:15px;font-weight:700}
+  .rotmeta .row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:5px 0;border-bottom:1px dashed var(--line)}
+  .rotmeta .row b{color:var(--txt);font-weight:700}
+  .onlinechips{display:flex;flex-wrap:wrap;gap:6px;padding:0 17px 16px}
+  .chip{font-size:11px;padding:4px 9px;border-radius:999px;background:var(--greenbg);color:var(--green);
+        border:1px solid rgba(34,197,94,.25);font-weight:600}
+
+  .events{max-height:430px;overflow:auto;padding:8px 10px}
+  .ev{display:flex;gap:11px;padding:11px;border-radius:12px;margin:5px 2px;background:var(--card2);border:1px solid var(--line);
+      animation:slidein .35s ease}
+  @keyframes slidein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .ev .ic{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:16px}
+  .ev .b{min-width:0;flex:1}
+  .ev .b .l1{font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center}
+  .ev .b .l2{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ev .b .l3{font-size:11px;color:var(--faint);margin-top:3px}
+  .tag{font-size:10px;padding:2px 7px;border-radius:6px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+  .t-dm{background:var(--bluebg);color:var(--blue)} .t-fin{background:var(--amberbg);color:var(--amber)}
+  .t-fac{background:var(--greenbg);color:var(--green)} .t-tok{background:var(--redbg);color:var(--red)}
+
+  .acctbar{display:flex;gap:10px;align-items:center;padding:12px 15px;flex-wrap:wrap}
+  .search{flex:1;min-width:160px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+          padding:9px 12px;color:var(--txt);font-size:13px;outline:none}
+  .search:focus{border-color:var(--accent)}
+  .accts{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;padding:4px 15px 16px}
+  .acct{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);
+        border-radius:11px;padding:10px 12px}
+  .acct .nm{flex:1;min-width:0}
+  .acct .nm .n{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct .nm .u{font-size:11px;color:var(--faint)}
+  .badge{font-size:10px;padding:3px 9px;border-radius:999px;font-weight:700;white-space:nowrap}
+  .b-ONLINE{background:var(--greenbg);color:var(--green)} .b-OFFLINE{background:var(--greybg);color:var(--muted)}
+  .b-INVALID_TOKEN{background:var(--redbg);color:var(--red)} .b-ERROR{background:var(--amberbg);color:var(--amber)}
+  .b-NEEDS_TOKEN{background:var(--bluebg);color:var(--blue)}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+  .muted{color:var(--muted)} .empty{padding:26px;text-align:center;color:var(--faint);font-size:13px}
+  footer{margin-top:20px;text-align:center;color:var(--faint);font-size:11px}
+  @media (max-width:860px){ .grid{grid-template-columns:1fr} .kpis{grid-template-columns:repeat(2,1fr)} .accts{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">OC</div>
+      <div>
+        <h1>Outreach Command Center</h1>
+        <p>Live account monitoring &amp; rotation</p>
+      </div>
+    </div>
+    <div class="topright">
+      <span class="pill"><span id="connDot" class="dot"></span><span id="connText">connecting…</span></span>
+      <span class="pill" id="clock">—</span>
+      <a class="pill" href="/">⚙ Admin</a>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi green"><div class="k">Online now</div><div class="v" data-kpi="online">0</div><div class="s" id="onlineSub">of 0 active</div><div class="bar"></div></div>
+    <div class="kpi blue"><div class="k">Active</div><div class="v" data-kpi="active">0</div><div class="s">token-ready: <span data-kpi="tokened">0</span></div><div class="bar"></div></div>
+    <div class="kpi amber"><div class="k">Awaiting token</div><div class="v" data-kpi="needs_token">0</div><div class="s">need capture</div><div class="bar"></div></div>
+    <div class="kpi red"><div class="k">Invalid / error</div><div class="v" data-kpi="invalid">0</div><div class="s">errors: <span data-kpi="error">0</span></div><div class="bar"></div></div>
+  </section>
+
+  <section class="grid">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <h2>Rotation <span id="rotWorkers" class="muted" style="font-weight:600;text-transform:none;letter-spacing:0">—</span></h2>
+        <div id="rotBody"><div class="empty">Waiting for worker telemetry…</div></div>
+      </div>
+      <div class="card">
+        <h2>Accounts <span id="acctCount" class="muted" style="font-weight:600;text-transform:none;letter-spacing:0"></span></h2>
+        <div class="acctbar"><input id="search" class="search" placeholder="Search accounts…" autocomplete="off"></div>
+        <div class="accts" id="accts"></div>
+      </div>
+    </div>
+    <div class="card" style="align-self:flex-start">
+      <h2>Live events <span class="pill" style="padding:3px 9px"><span class="live-dot"></span>&nbsp;stream</span></h2>
+      <div class="events" id="events"><div class="empty">No events yet.</div></div>
+    </div>
+  </section>
+
+  <footer>Auto-refreshing every few seconds · countdown is live · times shown in your local timezone</footer>
+</div>
+
+<script>
+const STATE_URL = "{% url 'dashboard-state' %}";
+const POLL_MS = 4000;
+const EV_ICONS = {DM_RECEIVED:"💬", FRIEND_REQUEST_IN:"👋", FRIEND_REQUEST_ACCEPTED:"🤝", TOKEN_EXPIRED:"⚠️"};
+const EV_TAGCLS = {DM_RECEIVED:"t-dm", FRIEND_REQUEST_IN:"t-fin", FRIEND_REQUEST_ACCEPTED:"t-fac", TOKEN_EXPIRED:"t-tok"};
+
+let lastEventId = 0;
+let accountsCache = [];
+let workersCache = [];
+let serverSkewMs = 0; // (serverTime - clientNow) to align countdown
+
+function fmtNum(el, val){
+  // Cancel any animation still running on this element so overlapping polls
+  // don't fight over the value.
+  if(el._tweenId){ clearInterval(el._tweenId); el._tweenId=null; }
+  const cur = parseInt(el.textContent.replace(/\D/g,""))||0;
+  if(cur===val){ el.textContent=val; return; }
+  const steps=10, diff=val-cur; let i=0;
+  el._tweenId=setInterval(()=>{ i++; el.textContent=Math.round(cur+diff*(i/steps)); if(i>=steps){el.textContent=val;clearInterval(el._tweenId);el._tweenId=null;} }, 18);
+}
+function setKpis(c){
+  document.querySelectorAll('[data-kpi]').forEach(el=>{
+    const k=el.getAttribute('data-kpi'); if(c[k]!=null) fmtNum(el, c[k]);
+  });
+  document.getElementById('onlineSub').textContent = `of ${c.active||0} active`;
+}
+function timeLocal(iso){ if(!iso) return "—"; const d=new Date(iso); return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+function ago(iso){ if(!iso) return "never"; const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);
+  if(s<60) return Math.floor(s)+"s ago"; if(s<3600) return Math.floor(s/60)+"m ago"; return Math.floor(s/3600)+"h ago"; }
+
+function ringSVG(frac){
+  const r=58, c=2*Math.PI*r, off=c*(1-frac);
+  return `<svg width="132" height="132" viewBox="0 0 132 132">
+    <circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/>
+    <circle cx="66" cy="66" r="${r}" fill="none" stroke="url(#g)" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#7c5bff"/></linearGradient></defs>
+  </svg>`;
+}
+function healthChip(h){
+  const m={live:['live','Live'],stale:['stale','Stale'],down:['down','Down']}[h]||['down','Down'];
+  return `<span class="pill"><span class="dot ${m[0]}"></span>${m[1]}</span>`;
+}
+
+function renderWorkers(){
+  const body=document.getElementById('rotBody');
+  if(!workersCache.length){ body.innerHTML='<div class="empty">Waiting for worker telemetry…</div>'; document.getElementById('rotWorkers').textContent='—'; return; }
+  document.getElementById('rotWorkers').textContent = workersCache.length+' worker'+(workersCache.length>1?'s':'');
+  const now=Date.now()+serverSkewMs;
+  body.innerHTML = workersCache.map(w=>{
+    let frac=0, remain=0;
+    if(w.next_rotation_at && w.window_minutes){
+      const next=new Date(w.next_rotation_at).getTime();
+      remain=Math.max(0,(next-now)/1000);
+      const total=w.window_minutes*60;
+      frac=total? Math.max(0,Math.min(1, remain/total)) : 0;
+    }
+    const mm=String(Math.floor(remain/60)).padStart(2,'0'), ss=String(Math.floor(remain%60)).padStart(2,'0');
+    const onIds=w.online_account_ids||[];
+    const chips=onIds.map(id=>{const a=accountsCache.find(x=>x.id===id);return `<span class="chip">${a?escapeHtml(a.label):('#'+id)}</span>`;}).join('');
+    return `<div class="rotwrap">
+        <div class="ring" data-next="${w.next_rotation_at||''}" data-window="${w.window_minutes||0}">
+          ${ringSVG(frac)}
+          <div class="center"><div><div class="t">${mm}:${ss}</div><div class="l">next batch</div></div></div>
+        </div>
+        <div class="rotmeta">
+          <div class="big" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Worker ${w.worker_group}</span>${healthChip(w.health)}
+          </div>
+          <div class="row"><span>Online now</span><b>${w.online_count}</b></div>
+          <div class="row"><span>Batch</span><b>${w.total_batches? (w.current_batch+' / '+w.total_batches):'—'}</b></div>
+          <div class="row"><span>Batch size</span><b>${w.batch_size||'—'}</b></div>
+          <div class="row"><span>Window</span><b>${w.window_minutes? w.window_minutes+' min':'—'}</b></div>
+          <div class="row" style="border:none"><span>Heartbeat</span><b>${ago(w.last_heartbeat)}</b></div>
+        </div>
+      </div>
+      ${chips?`<div class="onlinechips">${chips}</div>`:''}`;
+  }).join('');
+}
+// Tick the countdown locally every second between polls.
+function tickRings(){
+  const now=Date.now()+serverSkewMs;
+  document.querySelectorAll('.ring').forEach(r=>{
+    const nextIso=r.getAttribute('data-next'), win=parseFloat(r.getAttribute('data-window'))||0;
+    if(!nextIso||!win) return;
+    const remain=Math.max(0,(new Date(nextIso).getTime()-now)/1000);
+    const frac=Math.max(0,Math.min(1, remain/(win*60)));
+    const c=2*Math.PI*58, circle=r.querySelectorAll('circle')[1];
+    if(circle) circle.setAttribute('stroke-dashoffset',(c*(1-frac)).toFixed(1));
+    const t=r.querySelector('.t');
+    if(t){const mm=String(Math.floor(remain/60)).padStart(2,'0'),ss=String(Math.floor(remain%60)).padStart(2,'0');t.textContent=`${mm}:${ss}`;}
+  });
+}
+
+function escapeHtml(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function renderAccounts(){
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  const el=document.getElementById('accts');
+  document.getElementById('acctCount').textContent = accountsCache.length? `(${accountsCache.length})`:'';
+  const rows=accountsCache.filter(a=>!q || a.label.toLowerCase().includes(q) || (a.discord_username||'').toLowerCase().includes(q));
+  if(!rows.length){ el.innerHTML='<div class="empty">No matching accounts.</div>'; return; }
+  el.innerHTML = rows.map(a=>`
+    <div class="acct">
+      ${a.online?'<span class="live-dot" title="online"></span>':'<span style="width:7px"></span>'}
+      <div class="nm"><div class="n">${escapeHtml(a.label)}</div>
+        <div class="u">${a.discord_username?('@'+escapeHtml(a.discord_username)):('grp '+a.worker_group)}</div></div>
+      <span class="badge b-${a.status}">${a.status.replace('_',' ')}</span>
+    </div>`).join('');
+}
+
+function prependEvents(events){
+  if(!events||!events.length) return;
+  const box=document.getElementById('events');
+  if(box.querySelector('.empty')) box.innerHTML='';
+  // API returns newest-first; insert so newest ends on top.
+  events.slice().reverse().forEach(e=>{
+    if(e.id>lastEventId) lastEventId=e.id;
+    const div=document.createElement('div'); div.className='ev';
+    const tagcls=EV_TAGCLS[e.event_type]||'t-dm';
+    const who=e.client_display_name||e.client_username||'Someone';
+    div.innerHTML=`<div class="ic" style="background:var(--card)">${EV_ICONS[e.event_type]||'🔔'}</div>
+      <div class="b">
+        <div class="l1">${escapeHtml(who)} <span class="tag ${tagcls}">${escapeHtml(e.event_label)}</span></div>
+        <div class="l2">${escapeHtml(e.account_label)}${e.message_preview?(' · '+escapeHtml(e.message_preview)):''}</div>
+        <div class="l3">${timeLocal(e.created_at)}</div>
+      </div>`;
+    box.insertBefore(div, box.firstChild);
+  });
+  while(box.children.length>80) box.removeChild(box.lastChild);
+}
+
+function setConn(ok){
+  document.getElementById('connDot').className='dot '+(ok?'live':'down');
+  document.getElementById('connText').textContent = ok?'live':'reconnecting…';
+}
+
+async function poll(){
+  try{
+    const r=await fetch(STATE_URL+`?since_id=${lastEventId}`,{headers:{'X-Requested-With':'fetch'},credentials:'same-origin'});
+    if(!r.ok) throw new Error(r.status);
+    const d=await r.json();
+    serverSkewMs = new Date(d.server_time).getTime() - Date.now();
+    setKpis(d.counts||{});
+    accountsCache=d.accounts||[]; workersCache=d.workers||[];
+    renderWorkers(); renderAccounts(); prependEvents(d.events||[]);
+    setConn(true);
+  }catch(e){ setConn(false); }
+}
+
+document.getElementById('search').addEventListener('input', renderAccounts);
+setInterval(()=>{ document.getElementById('clock').textContent=new Date().toLocaleTimeString(); }, 1000);
+setInterval(tickRings, 1000);
+setInterval(poll, POLL_MS);
+poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Django control panel dependencies (PythonAnywhere free tier, Python 3.10/3.11).
+# SQLite is part of the Python standard library, so no DB driver is needed.
+Django==4.2.16
